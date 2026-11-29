@@ -24,3 +24,13 @@ FIFO would give about Rs 30.90 because the run would consume the Rs 42 flour fir
 
 ## Not built yet (next layer)
 Web UI and role-based login (Django), invoice PDF, credit-note cancellation, GST summary and ageing reports, owner dashboard, batch/expiry, offline PWA.
+
+## Run the web app
+```
+pip install django
+python manage.py migrate
+python manage.py setup_demo     # users + section 5 data up to benchmark step 3
+python manage.py runserver
+```
+Open http://127.0.0.1:8000. Logins (password `demo123`): `salesman_a`, `salesman_b`, `admin`, `production`.
+Tests: `python manage.py test web` (web flow, role isolation) and `python -m unittest test_benchmark` (engine).
