@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block content %}<h2>My orders</h2>{% for o in orders %}<div class="card"><b>#{{ o.id }} {{ o.customer }}</b> <span class="tag">{{ o.status }}</span>
+<br>{% for n, q in o.lines %}{{ q }} × {{ n }}{% endfor %}</div>{% empty %}<p>No orders yet.</p>{% endfor %}{% endblock %}

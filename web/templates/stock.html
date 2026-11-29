@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block content %}<h2>Stock summary</h2><div class="card"><table><tr><th>Item</th><th>Type</th><th>Balance</th><th>Value ₹</th></tr>
+{% for n, k, u, b, v in rows %}<tr><td>{{ n }}</td><td>{{ k }}</td><td>{{ b }} {{ u }}</td><td>{{ v }}</td></tr>{% endfor %}</table></div>{% endblock %}

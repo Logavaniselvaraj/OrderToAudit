@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}<h2>Incoming orders</h2>{% for o in orders %}<div class="card"><b>#{{ o.id }} {{ o.customer }}</b> <span class="tag">{{ o.status }}</span> <small>by {{ o.salesman }}</small>
+<br>{% for n, q in o.lines %}{{ q }} × {{ n }}{% endfor %}
+{% for n, q in o.shortages.items %}<div class="warn">Shortage: {{ q }} {{ n }} not in stock</div>{% endfor %}
+{% if o.status == "SUBMITTED" or o.status == "ON_HOLD_SHORTAGE" %}<form method="post" action="/orders/{{ o.id }}/approve/">{% csrf_token %}<button>Check stock and approve</button></form>
+{% elif o.status == "APPROVED" %}<form method="post" action="/orders/{{ o.id }}/invoice/">{% csrf_token %}<button>Raise GST invoice and dispatch</button></form>{% endif %}</div>{% empty %}<p>No orders.</p>{% endfor %}{% endblock %}

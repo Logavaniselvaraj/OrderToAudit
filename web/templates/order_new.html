@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}<div class="card"><h2>New order</h2><form method="post">{% csrf_token %}
+<input type="hidden" name="client_id" value="{{ client_id }}">
+<select name="customer" required><option value="">Select customer</option>{% for c in customers %}<option>{{ c }}</option>{% endfor %}</select>
+{% for p in products %}<label>{{ p.name }} (₹{{ p.price }} / {{ p.unit }})<input name="q_{{ p.id }}" type="number" min="0" step="1" inputmode="numeric" placeholder="Quantity"></label>{% endfor %}
+<button>Submit order</button></form></div>{% endblock %}
