@@ -21,24 +21,24 @@ def convert(qty, frm, to):
 class ShortageError(Exception): pass
 
 SCHEMA = """
-CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT UNIQUE, kind TEXT CHECK(kind IN('RAW','PACK','FG')),
+CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, name TEXT UNIQUE, kind TEXT CHECK(kind IN('RAW','PACK','FG')),
   unit TEXT, price_paise INT DEFAULT 0, hsn TEXT, batch_yield TEXT);
-CREATE TABLE bom(product_id INT, item_id INT, qty TEXT, PRIMARY KEY(product_id,item_id));
-CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT UNIQUE, state TEXT, gstin TEXT, kind TEXT);
-CREATE TABLE ledger(id INTEGER PRIMARY KEY, item_id INT, qty TEXT, value_paise INT, src_type TEXT, src_id INT,
+CREATE TABLE IF NOT EXISTS bom(product_id INT, item_id INT, qty TEXT, PRIMARY KEY(product_id,item_id));
+CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY, name TEXT UNIQUE, state TEXT, gstin TEXT, kind TEXT);
+CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY, item_id INT, qty TEXT, value_paise INT, src_type TEXT, src_id INT,
   at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TRIGGER ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT,'ledger is append-only'); END;
-CREATE TRIGGER ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT,'ledger is append-only'); END;
-CREATE TABLE purchases(id INTEGER PRIMARY KEY, item_id INT, qty TEXT, rate_paise INT);
-CREATE TABLE runs(id INTEGER PRIMARY KEY, product_id INT, batches INT, expected TEXT, good TEXT, damaged TEXT,
+CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT,'ledger is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT,'ledger is append-only'); END;
+CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY, item_id INT, qty TEXT, rate_paise INT);
+CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, product_id INT, batches INT, expected TEXT, good TEXT, damaged TEXT,
   material_paise INT, labour_paise INT DEFAULT 0, power_paise INT DEFAULT 0);
-CREATE TABLE run_lines(run_id INT, item_id INT, planned TEXT, actual TEXT, var_pct TEXT, flagged INT);
-CREATE TABLE orders(id INTEGER PRIMARY KEY, client_id TEXT UNIQUE, customer_id INT, salesman TEXT, status TEXT);
-CREATE TABLE order_lines(order_id INT, item_id INT, qty TEXT, price_paise INT);
-CREATE TABLE invoices(id INTEGER PRIMARY KEY, no TEXT UNIQUE, order_id INT, customer_id INT, on_date TEXT,
+CREATE TABLE IF NOT EXISTS run_lines(run_id INT, item_id INT, planned TEXT, actual TEXT, var_pct TEXT, flagged INT);
+CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, client_id TEXT UNIQUE, customer_id INT, salesman TEXT, status TEXT);
+CREATE TABLE IF NOT EXISTS order_lines(order_id INT, item_id INT, qty TEXT, price_paise INT);
+CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, no TEXT UNIQUE, order_id INT, customer_id INT, on_date TEXT,
   taxable INT, cgst INT, sgst INT, igst INT, total INT, status TEXT);
-CREATE TABLE payments(id INTEGER PRIMARY KEY, invoice_id INT, amount INT);
-CREATE TABLE audit(id INTEGER PRIMARY KEY, who TEXT, action TEXT, ref TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, invoice_id INT, amount INT);
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, who TEXT, action TEXT, ref TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP);
 """
 
 class Factory:
@@ -164,6 +164,20 @@ class Factory:
         billed = self._q("SELECT COALESCE(SUM(total),0) FROM invoices WHERE customer_id=? AND status='ISSUED'", cid).fetchone()[0]
         paid = self._q("SELECT COALESCE(SUM(amount),0) FROM payments p JOIN invoices i ON i.id=p.invoice_id WHERE i.customer_id=?", cid).fetchone()[0]
         return billed - paid
+
+    # ---- listings for the web layer
+    def products(self):
+        return [dict(r, price=rupees(r["price_paise"])) for r in self._q("SELECT id,name,unit,price_paise FROM items WHERE kind='FG' ORDER BY name")]
+    def customers(self): return [r["name"] for r in self._q("SELECT name FROM customers ORDER BY name")]
+    def list_orders(self, salesman=None):
+        sql = "SELECT o.id,o.status,o.salesman,c.name customer FROM orders o JOIN customers c ON c.id=o.customer_id"
+        rows = self._q(sql + (" WHERE o.salesman=?" if salesman else "") + " ORDER BY o.id DESC", *([salesman] if salesman else []))
+        out = []
+        for r in rows:
+            d = dict(r); d["lines"] = [(l["name"], Q(l["qty"])) for l in self._lines(d["id"])]
+            d["shortages"] = self.shortages(d["id"]) if d["status"] in ("SUBMITTED", "ON_HOLD_SHORTAGE") else {}
+            out.append(d)
+        return out
 
     # ---- reports
     def sales_register(self):
